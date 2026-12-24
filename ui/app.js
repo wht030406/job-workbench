@@ -204,6 +204,7 @@ function queueNote(row){
  return '<p>'+html(row.note)+(row.note&&time?'　':'')+time+'</p>'
 }
 function revisionButtons(row){
+ if(row.status==='待核实' && row.attempt) return '<button class="primary" data-resolve="'+html(row.code)+'">核实投递结果</button>'
  if(!row.selected || !row.version || row.status!=='可预览' || row.resume_engine!=='Resume Matcher') return ''
  const code=html(row.code)
  return (row.template_id==='uploaded-pdf'?'':'<button data-edit="'+code+'">在线修改正文</button>')+
@@ -285,7 +286,7 @@ $('clearGo').onclick=async()=>{
   await loadQueue()
  }
 }
-const ready=r=>r.selected&&r.version&&r.resume_engine==='Resume Matcher'&&!busy.includes(r.status)&&r.channel!=='原文办理'
+const ready=r=>r.selected&&r.version&&r.resume_engine==='Resume Matcher'&&['可预览','需处理'].includes(r.status)&&['北森网申','招聘邮箱'].includes(r.channel)
 function previewResume(e){
  const {pdf,pages}=e.target.dataset
  if(!pdf)return
@@ -293,7 +294,31 @@ function previewResume(e){
   Array.from({length:Number(pages)},(_,i)=>'<img alt="简历第 '+(i+1)+' 页" src="'+html(pdf.replace(/pdf$/,'page-'+String(i+1).padStart(3,'0')+'.png'))+'">').join('')
  $('preview').showModal()
 }
-$('historyRows').onclick=previewResume
+let resolving=null
+$('historyRows').onclick=e=>{
+ if(!e.target.dataset.resolve)return previewResume(e)
+ const row=queue.find(r=>r.code===e.target.dataset.resolve && r.status==='待核实')
+ if(!row?.attempt)return
+ resolving={code:row.code,attempt:row.attempt}
+ $('resolveTarget').textContent=row.company+' · '+row.title
+ const email=row.channel==='招聘邮箱'
+ $('resolveInfo').textContent=email?'请先在发件邮箱核对已发送记录和收件人。':'请先在招聘官网的申请记录中核对岗位和提交时间。'
+ $('markSent').textContent=email?'确认已发送':'确认已提交'
+ $('resolveDialog').showModal()
+}
+async function resolveResult(result){
+ if(!resolving)return
+ const body={...resolving,result}
+ resolving=null
+ $('resolveDialog').close()
+ try{
+  const data=await api('queue/resolve',body)
+  notice(result==='sent'?'已记录人工核实结果：'+data.status:'已移回待投递，未重新提交。')
+ }catch(error){notice(error.message)}
+ finally{await loadQueue()}
+}
+$('markSent').onclick=()=>resolveResult('sent')
+$('markMissing').onclick=()=>resolveResult('not_sent')
 $('qrows').onclick=e=>{
  const {edit,upload,send}=e.target.dataset
  if(edit||upload||send){

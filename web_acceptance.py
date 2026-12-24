@@ -81,6 +81,18 @@ def check_ui(tmp):
                 assert preview.evaluate("e=>e.decode().then(()=>e.naturalWidth>0)")
                 assert page.request.get(page.locator("#previewBody a").evaluate("a=>a.href")).body()==fixture.read_bytes()
                 page.locator("#preview .close").click()
+            web.update(code,status="待核实",attempt="local-check",channel="北森网申",resume_engine="Resume Matcher")
+            page.locator('nav [data-tab="history"]').click()
+            page.get_by_role("button",name="核实投递结果").click()
+            expect(page.locator("#resolveDialog")).to_be_visible()
+            page.locator("#resolveDialog .close").last.click()
+            page.get_by_role("button",name="核实投递结果").click()
+            with patch.object(web.pool,"submit") as executor:
+                page.locator("#markMissing").click()
+                expect(page.locator("#historyRows .queueitem")).to_have_count(0)
+                page.locator('nav [data-tab="queue"]').click()
+                expect(page.locator("#qrows .status")).to_have_text("可预览")
+                executor.assert_not_called()
             page.locator('nav [data-tab="profile"]').click()
             page.locator("#mailStatus").wait_for()
             page.locator('nav [data-tab="browse"]').click()
@@ -130,7 +142,7 @@ def check_ui(tmp):
             assert submit("old")==0 and submit("v1")==1 and submit("v1")==0
         web.init()
         with web.state() as db:
-            assert db.execute("SELECT status FROM items WHERE code=?",(code,)).fetchone()[0]=="待核实"
+            assert db.execute("SELECT status FROM items WHERE code=?",(code,)).fetchone()[0]=="需处理"
         print("Desktop/mobile, filters, selection, forms, mock mail, version lock and recovery passed.",flush=True)
     finally:
         server.shutdown()

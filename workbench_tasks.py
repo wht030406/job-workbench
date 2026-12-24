@@ -234,7 +234,7 @@ def mail_contents(job,recipient,profile,path,sender):
     return msg
 
 
-def apply_email(job,recipient,profile,path,mail):
+def apply_email(job,recipient,profile,path,mail,*,before_submit=lambda: None):
     if not mail:
         raise NeedsInput("请在个人材料页连接本人的 SMTP 发件邮箱。")
     live = page_text(job["url"])
@@ -244,6 +244,7 @@ def apply_email(job,recipient,profile,path,mail):
     msg = mail_contents(job,recipient,profile,path,mail["sender"])
     with smtplib.SMTP_SSL(mail["host"],mail["port"],timeout=25,context=ssl.create_default_context()) as smtp:
         smtp.login(mail["sender"],mail["password"])
+        before_submit()
         try:
             refused = smtp.send_message(msg)
         except (OSError,smtplib.SMTPServerDisconnected) as exc:
@@ -253,7 +254,7 @@ def apply_email(job,recipient,profile,path,mail):
     return "邮件已发送",str(msg["Message-ID"])
 
 
-def submit_form(page,profile,pdf):
+def submit_form(page,profile,pdf,*,before_submit=lambda: None):
     form = page.locator("form").filter(has=page.locator('input[type="file"]'))
     if form.count()!=1:
         raise NeedsInput("此网申需要登录或使用专用申请流程，请继续办理。")
@@ -278,6 +279,7 @@ def submit_form(page,profile,pdf):
     button = form.get_by_role("button",name=re.compile(r"^(提交申请|确认投递|提交简历|Submit application)$",re.I))
     if button.count()!=1 or not button.is_enabled() or not form.evaluate("f=>f.checkValidity()"):
         raise NeedsInput("官网还需要必填信息或人工确认。")
+    before_submit()
     try:
         button.click(timeout=5000)
         receipt = page.get_by_text(re.compile(r"投递成功|申请已提交|简历提交成功|application (?:has been )?submitted",re.I)).first
@@ -287,7 +289,7 @@ def submit_form(page,profile,pdf):
         raise Uncertain("已尝试提交，尚未取得官网回执。请核实后再处理。") from exc
 
 
-def apply_site(job,profile,pdf):
+def apply_site(job,profile,pdf,*,before_submit=lambda: None):
     from playwright.sync_api import sync_playwright
     public_url(job["url"])
     host = urlsplit(job["url"]).hostname
@@ -322,7 +324,7 @@ def apply_site(job,profile,pdf):
                     ctx.unroute("**/*",navigate_only)
             if urlsplit(page.url).hostname!=host:
                 raise NeedsInput("需在官网完成登录或授权。")
-            return submit_form(page,profile,pdf)
+            return submit_form(page,profile,pdf,before_submit=before_submit)
         finally:
             ctx.close()
 

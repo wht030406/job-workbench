@@ -59,3 +59,5 @@
 .resume-progress progress{flex-basis:100%;width:100%;height:6px;accent-color:#315ac4}
 
 #editResume{width:min(740px,92vw)}#editFields label{display:grid;gap:5px;margin-bottom:14px}#editFields textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;resize:vertical}
+#resolveDialog .actions{flex-wrap:wrap}
+#resolveTarget{font-weight:600;overflow-wrap:anywhere}

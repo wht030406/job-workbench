@@ -75,6 +75,16 @@ def init():
             if column not in {r[1] for r in db.execute("PRAGMA table_info(items)")}:
                 db.execute(f"ALTER TABLE items ADD COLUMN {column} INTEGER DEFAULT 0")
         db.execute("CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
+        if "attempt" not in {r[1] for r in db.execute("PRAGMA table_info(items)")}:
+            db.execute("ALTER TABLE items ADD COLUMN attempt TEXT DEFAULT ''")
+        if "submit_phase" not in {r[1] for r in db.execute("PRAGMA table_info(items)")}:
+            db.execute("ALTER TABLE items ADD COLUMN submit_phase TEXT DEFAULT ''")
+        db.execute("UPDATE items SET attempt=lower(hex(randomblob(16))) WHERE status IN ('投递中','待核实') AND attempt=''")
+        db.execute("""CREATE TABLE IF NOT EXISTS submission_checks(
+                   attempt TEXT PRIMARY KEY, code TEXT, version TEXT, previous_note TEXT,
+                   resolution TEXT, checked_at TEXT)""")
+        db.execute("""UPDATE items SET status='需处理',note='工作台在提交前中断，请核对后再试。'
+                      WHERE status='投递中' AND submit_phase='preparing'""")
         db.execute("UPDATE items SET status='待核实',note='服务在提交期间中断，请核实官网或邮件记录。' WHERE status='投递中'")
         db.execute("UPDATE items SET status='可预览',note='更新中断，已保留上一版。' WHERE status='生成中' AND version!='' AND resume_engine='Resume Matcher'")
         db.execute("UPDATE items SET status='待生成',note='服务已重新启动，可重新生成。' WHERE status='生成中'")
@@ -239,6 +249,35 @@ def select():
         db.execute("INSERT INTO items(code,selected) VALUES(?,?) ON CONFLICT(code) DO UPDATE SET selected=excluded.selected",
                    (code,int(bool(body["selected"]))))
     return jsonify(ok=True)
+
+
+@app.post("/api/queue/resolve")
+def resolve_submission():
+    """Record an explicit local check. This endpoint never queues a submission."""
+    body=request.get_json()
+    if (not isinstance(body,dict) or not isinstance(body.get("code"),str)
+            or not CODES.fullmatch(body["code"]) or not isinstance(body.get("attempt"),str)
+            or not body["attempt"] or body.get("result") not in ("sent","not_sent")):
+        abort(400, description="请先核实本次投递结果。")
+    with state() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row=db.execute("SELECT * FROM items WHERE code=? AND status='待核实' AND attempt=?",
+                       (body["code"],body["attempt"])).fetchone()
+        if not row:
+            abort(409,description="投递状态已经变化，请刷新后再核实。")
+        confirmed=body["result"]=="sent"
+        if confirmed:
+            status="邮件已发送" if row["channel"]=="招聘邮箱" else "已提交"
+            note="已人工核实投递成功。"
+        else:
+            status="可预览" if row["version"] and row["resume_engine"]=="Resume Matcher" else "已选"
+            note="已人工核实未提交。重新投递前请核对简历与渠道。"
+        now=datetime.now().isoformat(timespec="seconds")
+        db.execute("INSERT INTO submission_checks VALUES (?,?,?,?,?,?)",
+                   (row["attempt"],row["code"],row["version"],row["note"],body["result"],now))
+        db.execute("UPDATE items SET status=?, note=?, stamp=?, selected=? WHERE code=?",
+                   (status,note,now,row["selected"] if confirmed else 1,row["code"]))
+    return jsonify(status=status)
 
 
 @app.post("/api/queue/clear")
@@ -411,7 +450,11 @@ def revision(code,version):
 
 def execute_one(code,action,template=None):
     archive = None
-    sent = False
+    attempted = False
+    def before_submit():
+        nonlocal attempted
+        update(code,note="正在提交，等待回执",submit_phase="sending")
+        attempted=True
     try:
         percent = 0
         def progress(message, milestone):
@@ -455,22 +498,30 @@ def execute_one(code,action,template=None):
         archive, record = tasks.archive_submission(job, item, folder)
         pdf = archive/"resume.pdf"
         if job["channel"]=="招聘邮箱":
-            status,receipt=tasks.apply_email(job,job["recipient"],profile,pdf,MAIL.copy())
+            status,receipt=tasks.apply_email(job,job["recipient"],profile,pdf,MAIL.copy(),before_submit=before_submit)
         else:
-            status,receipt=tasks.apply_site(job,profile,pdf)
-        sent = True
+            status,receipt=tasks.apply_site(job,profile,pdf,before_submit=before_submit)
+        attempted = True
         tasks.write_submission(archive, record, status, receipt)
         update(code,status=status,receipt=receipt,note="")
-    except tasks.Uncertain as e:
-        update(code,status="待核实",note=str(e))
     except (Exception,SystemExit) as e:
         if action=="regenerate":
             update(code,status="可预览",note="更新失败，已保留上一版。"+str(e)[:400])
             return
-        if archive and isinstance(e,tasks.NeedsInput):
-            tasks.write_submission(archive, record, "需处理", str(e))
-        update(code,status="待核实" if sent or (archive and not isinstance(e,tasks.NeedsInput)) else "需处理",
-               note=str(e)[:500] or "任务未完成")
+        uncertain=isinstance(e,tasks.Uncertain) or (attempted and not isinstance(e,tasks.NeedsInput))
+        status="待核实" if uncertain else "需处理"
+        note=str(e)[:500] or "任务未完成"
+        if action=="submit" and not isinstance(e,(tasks.NeedsInput,tasks.Uncertain)):
+            if uncertain:
+                note="提交后未能确认结果。请核对官网或已发送邮件，避免重复投递。"
+            elif archive:
+                note="提交前中断，未执行最终提交。请检查网页、登录状态或邮箱连接。"
+        if archive and record.get("status") not in ("已提交","邮件已发送"):
+            try:
+                tasks.write_submission(archive,record,status,note)
+            except OSError:
+                note+=" 归档写入失败，请检查磁盘。"
+        update(code,status=status,note=note)
 
 
 @app.post("/api/batch/<action>")
@@ -489,7 +540,8 @@ def batch(action):
             if not row or row["status"] in BUSY:
                 continue
             if action=="submit" and (not version or row["version"]!=version or
-                    row["resume_engine"]!="Resume Matcher" or row["channel"]=="原文办理"):
+                    row["resume_engine"]!="Resume Matcher" or row["channel"] not in ("北森网申","招聘邮箱")
+                    or row["status"] not in ("可预览","需处理")):
                 continue
             if action in ("generate","regenerate"):
                 if action=="regenerate":
@@ -504,7 +556,9 @@ def batch(action):
                            generation_started=0,stamp=? WHERE code=?""",
                            (datetime.now().isoformat(timespec="seconds"),code))
             else:
-                db.execute("UPDATE items SET status='投递中',note='' WHERE code=?",(code,))
+                db.execute("""UPDATE items SET status='投递中',note='正在准备投递',
+                              attempt=lower(hex(randomblob(16))), submit_phase='preparing', stamp=? WHERE code=?""",
+                           (datetime.now().isoformat(timespec="seconds"),code))
             queued.append(code)
     for code in queued:
         pool.submit(execute_one,code,action,template)
