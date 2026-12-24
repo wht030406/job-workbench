@@ -55,11 +55,11 @@ function listRows(){
  $('count').textContent='岗位列表　'+num(result.total)
  $('page').textContent=result.page+' / '+Math.max(1,Math.ceil(result.total/20))
  $('prev').disabled=result.page===1;$('next').disabled=result.page*20>=result.total
- $('rows').innerHTML=result.rows.map(r=>'<div class="jobrow" data-code="'+r.code+'"><input aria-label="勾选 '+html(r.title)+'" type="checkbox" data-check="'+r.code+'" '+(selected(r.code)?'checked':'')+'><div class="rowbody"><div class="rowtitle" role="button" tabindex="0">'+html(r.title)+'</div><small>'+html(r.company)+'　'+html(r.city)+'</small><div class="tags">'+[r.kind,r.category,r.size].map(x=>'<span class="tag">'+html(x)+'</span>').join('')+(r.low!=null?'<span class="price">'+html(r.pay)+'</span>':'')+'</div><small>'+html(r.low==null?'薪资未披露　':'')+'截止 '+html(r.deadline||'未披露')+'</small></div></div>').join('')||'<p class="empty">没有符合条件的岗位，可调整地区或清空筛选。</p>'
+ $('rows').innerHTML=result.rows.map(r=>'<div class="jobrow" data-code="'+r.code+'"><input aria-label="勾选 '+html(r.title)+'" type="checkbox" data-check="'+r.code+'" '+(selected(r.code)?'checked':'')+'><div class="rowbody"><div class="rowtitle" role="button" tabindex="0">'+html(r.title)+'</div><small>'+html(r.company)+'　'+html(r.city)+'</small><div class="tags">'+[r.kind,r.category,r.size].map(x=>'<span class="tag">'+html(x)+'</span>').join('')+(r.low!=null?'<span class="price">'+html(r.pay)+'</span>':'')+(r.eligibility?'<span class="tag eligibility'+(r.eligibility.status==='不符合'?' bad':'')+'" title="'+html(r.eligibility.reason||'')+'">'+html(r.eligibility.status)+'</span>':'')+'</div><small>'+html(r.low==null?'薪资未披露　':'')+'截止 '+html(r.deadline||'未披露')+'</small></div></div>').join('')||'<p class="empty">没有符合条件的岗位，可调整地区或清空筛选。</p>'
  $('rows').scrollTop=0
 }
 function chips(){
- const names={currency:'币种',period:'周期',since:'发布自',until:'截止前',min:'薪资下限',known:'薪资已披露'}
+ const names={currency:'币种',period:'周期',since:'发布自',until:'截止前',min:'薪资下限',known:'薪资已披露',eligibility:'毕业资格'}
  const entries=[...filters].filter(([k])=>!['region','order','page','q','currency','period'].includes(k))
  $('chips').innerHTML=entries.map(([k,v])=>'<button data-chip="'+html(k)+'" data-value="'+html(v)+'">'+html(k==='known'?names.known:(names[k]?names[k]+' ':'')+v)+' ×</button>').join(' ')
  document.querySelectorAll('[data-region]').forEach(el=>el.classList.toggle('active',el.dataset.region===(filters.get('region')||'')))
@@ -105,6 +105,13 @@ async function show(code,mobile=true){
    note.innerHTML=html(evidence.scope)+'　'+count+' 人　'+external(evidence.evidence,'人数来源 ↗')+'　资料核对 '+html(evidence.checked)
    $('detail').querySelector('.facts').after(note)
  }
+ const verdict=j.eligibility
+ if(verdict){
+  const note=document.createElement('p')
+  note.className='srcmeta'
+  note.innerHTML='毕业资格　'+html(verdict.status)+'　'+html(verdict.reason)+(verdict.source_url?'　'+external(verdict.source_url,'规则来源 ↗'):'')+(verdict.observed_at?'　核对 '+html(verdict.observed_at.slice(0,10)):'')
+  $('detail').querySelector('.facts').after(note)
+ }
  $('detail').scrollTop=0;syncCounts()
  $('detailSelect').onclick=()=>choose(code,!selected(code))
  document.querySelector('.back').onclick=()=>document.querySelector('.split').classList.remove('reading')
@@ -123,7 +130,7 @@ function filterDialog(){
  $('facets').innerHTML=['size','kind','category','degree','graduation'].map(k=>'<h3>'+labels[k]+'</h3>'+(k==='size'?'<p class="muted">'+html(meta.size_rule)+'</p>':'')+'<div class="checks">'+meta.facets[k].map(v=>'<label><input name="'+k+'" type="checkbox" value="'+html(v)+'" '+(filters.getAll(k).includes(v)?'checked':'')+'>'+html(v)+'</label>').join('')+'</div>').join('')
  const form=$('filterForm')
  for(const key of ['city','min','since','until'])form.elements[key].value=filters.get(key)||''
- form.elements.currency.value=filters.get('currency')||'CNY';form.elements.period.value=filters.get('period')||'monthly';form.elements.known.checked=filters.has('known')
+ form.elements.currency.value=filters.get('currency')||'CNY';form.elements.period.value=filters.get('period')||'monthly';form.elements.known.checked=filters.has('known');form.elements.eligibility.value=filters.get('eligibility')||''
  $('filters').showModal()
 }
 function readForm(){
@@ -142,10 +149,11 @@ $('savedRows').onclick=e=>{if('preset'in e.target.dataset){filters=new URLSearch
 let templateCatalog, templateChoice='', templateJob='', templateSaving=false
 async function switchTab(value){
  if(value.startsWith('profile/')) value='profile'
- if(!['browse','queue','templates','profile'].includes(value)) value='browse'
- tab=value;for(const k of ['browse','queue','templates','profile'])$(k).hidden=k!==value
+ const tabs=['browse','queue','templates','profile','rules','mailflow','progress']
+ if(!tabs.includes(value)) value='browse'
+ tab=value;for(const k of tabs)$(k).hidden=k!==value
  document.querySelectorAll('nav button').forEach(el=>el.classList.toggle('current',el.dataset.tab===value))
- syncCounts();if(value==='queue')await loadQueue();if(value==='profile')await loadProfile();if(value==='templates')await loadTemplates()
+ syncCounts();if(value==='queue')await loadQueue();if(value==='profile')await loadProfile();if(value==='templates')await loadTemplates();if(value==='rules')await loadRules();if(value==='mailflow')await loadMailflow();if(value==='progress')await loadProgress()
 }
 function openTab(value){
  if(location.hash==='#'+value) return switchTab(value)
@@ -244,7 +252,7 @@ function uploadRevision(row){
 }
 function queueCard(r){
  const base='/api/file/'+r.code+'/'+r.version
- return '<div class="queueitem"><span class="status">'+html(r.status)+'</span><h3>'+html(r.title)+'</h3><div>'+html(r.company)+'　<span class="muted">'+r.code+'</span></div>'+queueNote(r)+(r.channel?'<p>渠道　'+html(r.channel)+'　'+html(r.recipient)+'</p>':'')+(r.subject&&r.recipient?'<p>邮件主题　'+html(r.subject)+'</p>':'')+(r.receipt?'<p>回执　'+html(r.receipt)+'</p>':'')+'<div class="cardfoot">'+(r.version?'<button data-pages="'+r.pages+'" data-pdf="'+base+'/pdf">预览 PDF</button>'+(r.template_id==='uploaded-pdf'?'':'<a href="'+base+'/docx">Word 编辑副本</a>'): '')+revisionButtons(r)+(r.version&&r.template_id!=='uploaded-pdf'&&r.resume_engine==='Resume Matcher'&&!busy.includes(r.status)?'<button data-template-job="'+html(r.code)+'">更换 PDF 模板</button>':'')+external(r.target_url||r.url,r.status==='需处理'||r.channel==='原文办理'?'继续办理 ↗':'招聘原文 ↗')+(r.selected&&!busy.includes(r.status)?'<button data-remove="'+r.code+'">移除</button>':'')+generateButton(r)+'</div></div>'
+ return '<div class="queueitem"><span class="status">'+html(r.status)+'</span><h3>'+html(r.title)+'</h3><div>'+html(r.company)+'　<span class="muted">'+r.code+'</span></div>'+queueNote(r)+(r.channel?'<p>渠道　'+html(r.channel)+'　'+html(r.recipient)+'</p>':'')+(r.subject&&r.recipient?'<p>邮件主题　'+html(r.subject)+'</p>':'')+(r.receipt?'<p>回执　'+html(r.receipt)+'</p>':'')+'<div class="cardfoot">'+(r.version?'<button data-pages="'+r.pages+'" data-pdf="'+base+'/pdf">预览 PDF</button>'+(r.template_id==='uploaded-pdf'?'':'<a href="'+base+'/docx">Word 编辑副本</a>'): '')+revisionButtons(r)+(r.version&&r.template_id!=='uploaded-pdf'&&r.resume_engine==='Resume Matcher'&&!busy.includes(r.status)?'<button data-template-job="'+html(r.code)+'">更换 PDF 模板</button>':'')+external(r.target_url||r.url,r.status==='需处理'||r.channel==='原文办理'?'继续办理 ↗':'招聘原文 ↗')+(r.selected&&!busy.includes(r.status)?'<button data-remove="'+r.code+'">移除</button>':'')+'<button data-timeline="'+html(r.code)+'">时间轴</button>'+generateButton(r)+'</div></div>'
 }
 function renderQueue(){
  const records=queue.filter(r=>tracking.includes(r.status))
@@ -278,8 +286,19 @@ $('clearGo').onclick=async()=>{
  }
 }
 const ready=r=>r.selected&&r.version&&r.resume_engine==='Resume Matcher'&&!busy.includes(r.status)&&r.channel!=='原文办理'
+async function showTimeline(code){
+ const row=queue.find(r=>r.code===code)
+ $('timelineTitle').textContent=row?row.company+' · '+row.title:code
+ $('timelineBody').innerHTML='<p class="muted">正在读取时间轴…</p>'
+ $('timeline').showModal()
+ try{
+  const data=await api('timeline/'+code+'?limit=50')
+  $('timelineBody').innerHTML=data.rows.length?'<ol class="timeline">'+data.rows.map(e=>'<li><time>'+html(e.display_time||e.recorded_at)+'</time><span>'+html(e.summary)+'</span><small>'+html(e.source_label||e.source)+(e.kind==='migration'?'　启用时间轴前的状态快照':'')+(e.payload?.reason?'　'+html(e.payload.reason):'')+'</small></li>').join('')+'</ol>':'<p class="empty">暂无事件记录。</p>'
+ }catch(error){$('timelineBody').innerHTML='<p class="muted">读取失败。'+html(error.message)+'</p>'}
+}
 $('qrows').onclick=e=>{
  const {edit,upload,send}=e.target.dataset
+ if(e.target.dataset.timeline){showTimeline(e.target.dataset.timeline);return}
  if(edit||upload||send){
   const row=queue.find(r=>r.code===(edit||upload||send))
   if(!row)return
@@ -418,6 +437,146 @@ $('upload').onchange=async e=>{
  } finally {e.target.value='';await loadProfile()}
 }
 $('mail').onsubmit=async e=>{e.preventDefault();await api('mail',Object.fromEntries(new FormData(e.target)));e.target.elements.password.value='';await loadProfile();notice('发件设置已保存')}
+let ruleRows=[]
+function renderReminders(rows){
+ $('reminderRows').innerHTML=rows.length?rows.map(r=>'<div class="reminder"><strong>'+html(r.title)+'</strong><small>'+html(String(r.due_at).slice(0,10))+'　'+(r.payload.level===0?'截止当天':'提前 '+num(r.payload.level)+' 天')+'</small><div><a href="/api/reminder/'+encodeURIComponent(r.dedupe_key)+'.ics">加入日历 (.ics)</a>　<button data-dismiss="'+html(r.dedupe_key)+'">忽略</button></div></div>').join(''):'<p class="empty">暂无截止日提醒。</p>'
+ $('reminderCount').textContent=rows.length
+}
+async function loadRules(){
+ const [p,policies,rem]=await Promise.all([api('profile'),api('policies'),api('reminders')])
+ const form=$('profileForm')
+ for(const key of ['graduation_start','graduation_end','degree','available_at','utc_offset']) form.elements[key].value=p[key]||''
+ ruleRows=policies.rows
+ $('policyRows').innerHTML=ruleRows.length?ruleRows.map((r,i)=>'<button class="rulecard" data-policy="'+i+'"><strong>'+html(r.company)+' · '+html(r.season)+'</strong><small>'+html(r.window_start||'未设窗口')+'～'+html(r.window_end||'未设窗口')+'　'+(r.confirmed?'已核实':'待核实')+(r.max_attempts?'　上限 '+num(r.max_attempts)+' 次':'')+(r.cooldown_days?'　冷却 '+num(r.cooldown_days)+' 天':'')+'</small></button>').join(''):'<p class="muted">尚未录入公司规则。可粘贴岗位编号，从招聘原文提取候选规则。</p>'
+ $('attemptRows').innerHTML=policies.attempts.length?policies.attempts.map(a=>'<div class="reminder"><strong>'+html(a.company)+'</strong><small>'+num(a.count)+' 次　最近 '+html(String(a.last).slice(0,10))+(a.season?'　'+html(a.season):'')+'</small></div>').join(''):'<p class="muted">暂无本机投递记录。</p>'
+ renderReminders(rem.rows)
+}
+$('profileForm').onsubmit=async e=>{
+ e.preventDefault()
+ await api('profile',Object.fromEntries(new FormData(e.target)))
+ notice('毕业档案已保存');await loadRules();await search()
+}
+$('policyForm').onsubmit=async e=>{
+ e.preventDefault()
+ await api('policy',Object.fromEntries(new FormData(e.target)))
+ notice('规则已保存；只有勾选「已人工核实」才会给出毕业资格结论');await loadRules();await search()
+}
+$('policyRows').onclick=e=>{
+ const index=e.target.dataset.policy
+ if(index===undefined)return
+ const r=ruleRows[Number(index)], form=$('policyForm')
+ for(const key of ['company','season','window_start','window_end','max_attempts','cooldown_days','evidence','source_url']) form.elements[key].value=r[key]||''
+ form.elements.confirmed.checked=Boolean(r.confirmed)
+}
+$('suggestPolicy').onclick=async()=>{
+ const code=$('suggestCode').value.trim().toUpperCase()
+ if(!code)return notice('请输入岗位编号')
+ try{
+  const {suggestion}=await api('policy/suggest/'+encodeURIComponent(code))
+  if(!suggestion)return notice('岗位原文里没有识别到毕业时间窗口，请人工录入')
+  const form=$('policyForm')
+  if(current?.code===code)form.elements.company.value=current.company
+  for(const key of ['season','window_start','window_end','evidence'])form.elements[key].value=suggestion[key]||''
+  form.elements.source_url.value=current?.code===code?current.url:''
+  form.elements.confirmed.checked=false
+  notice('已提取候选规则，请核对原文后勾选「已人工核实」')
+ }catch(error){notice(error.message)}
+}
+$('reminderRows').onclick=async e=>{
+ const key=e.target.dataset.dismiss
+ if(!key)return
+ await api('reminder/dismiss',{key});await loadRules()
+}
+async function loadReminderCount(){
+ try{const d=await api('reminders');$('reminderCount').textContent=d.rows.length}catch(error){console.error(error)}
+}
+$('reminderBell').onclick=()=>openTab('rules')
+async function loadProgress(){
+ const data=await api('progress')
+ $('progressRows').innerHTML=data.rows.length?data.rows.map(r=>{
+  const options=(r.can_advance||[]).map(s=>'<option>'+html(s)+'</option>').join('')
+  return '<div class="reminder"><strong>'+html(r.title||r.code)+'　'+html(r.status)+'</strong><small>'+html(r.company||'')+'　'+html(r.code)+
+   '　距上次更新 '+num(r.stale_days)+' 天　待确认 '+num(r.pending)+' 条'+(r.next_check_at?'　下次回查 '+html(String(r.next_check_at).slice(11,16)+' UTC'):'')+'</small>'+
+   (options?'<div><select data-progress-status="'+html(r.code)+'">'+options+'</select>　<button data-progress-manual="'+html(r.code)+'">人工登记进展</button>　<button data-progress-check="'+html(r.code)+'">立即回查官网</button></div>':'')+'</div>'
+ }).join(''):'<p class="muted">暂无跟踪中的岗位。</p>'
+ $('progressCandidates').innerHTML=data.candidates.length?data.candidates.map(e=>{
+  const p=e.payload
+  return '<div class="candidate"><strong>'+html(e.summary)+'</strong><small>'+html(p.code||'')+'　置信度 '+Math.round(Number(e.confidence)*100)+'%　'+html(String(p.observed_at||'').slice(0,10))+'</small>'+
+   '<p class="quote">'+html(p.quote||'')+'</p><div><button data-progress-confirm="'+e.id+'" data-status="'+html(p.inferred_status||'')+'">确认进展</button>　<button data-progress-reject="'+e.id+'">忽略</button></div></div>'
+ }).join(''):'<p class="muted">暂无待确认的官网线索。</p>'
+}
+$('refreshProgress').onclick=async()=>{await loadProgress();notice('进展已重新读取')}
+$('progressRows').onclick=async e=>{
+ const code=e.target.dataset.progressManual||e.target.dataset.progressCheck
+ if(!code)return
+ try{
+  if(e.target.dataset.progressCheck){
+   const d=await api('progress/check',{code})
+   notice(d.status==='ok'?'回查完成，新增 '+d.added+' 条候选线索':d.reason||d.status)
+  }else{
+   const select=document.querySelector('[data-progress-status="'+code+'"]')
+   await api('progress/manual',{code,status:select?.value})
+   notice('进展已登记，变更已写入时间轴')
+  }
+ }catch(error){notice(error.message)}
+ await loadProgress()
+}
+$('progressCandidates').onclick=async e=>{
+ const id=e.target.dataset.progressConfirm||e.target.dataset.progressReject
+ if(!id)return
+ try{
+  if(e.target.dataset.progressConfirm){
+   await api('progress/confirm',{id:Number(id),status:e.target.dataset.status})
+   notice('已确认进展并更新状态')
+  }else{await api('progress/reject',{id:Number(id)});notice('已忽略线索')}
+ }catch(error){notice(error.message)}
+ await loadProgress()
+}
+function renderCandidates(rows){
+ $('candidateRows').innerHTML=rows.length?rows.map(e=>{
+  const p=e.payload, id=e.id
+  return '<div class="candidate"><strong>'+html(p.kind||'线索')+' · '+html(p.subject||'')+'</strong>'+
+   '<small>'+html(p.sender||'')+'　置信度 '+Math.round(Number(e.confidence)*100)+'%　关联 '+(p.code?html(p.code)+'（'+html(p.link_basis||'')+'）':'待人工指定')+'</small>'+
+   '<p class="quote">'+html(p.quote||'')+'</p>'+
+   '<label>岗位编号<input data-candidate-code="'+id+'" value="'+html(p.code||'')+'" placeholder="可留空"></label>'+
+   '<label>原文时间<input data-candidate-when="'+id+'" value="'+html(p.when_text||'')+'" placeholder="如 2027-01-05 14:00"></label>'+
+   '<div><button data-confirm="'+id+'">确认并加入日历</button>　<button data-reject="'+id+'">忽略</button></div></div>'
+ }).join(''):'<p class="muted">暂无待确认线索。连接收件箱并同步后，这里会列出候选事件。</p>'
+}
+function renderCalendar(rows){
+ $('calendarRows').innerHTML=rows.length?rows.map(e=>'<div class="reminder"><strong>'+html(e.payload.kind||'事件')+' · '+html(e.payload.code||e.payload.subject||'')+'</strong><small>'+html(e.payload.start_at||'未提供可解析时间')+'　原文 '+html(e.payload.when_matched||e.payload.when_text||'未标明')+'</small><div>'+(e.payload.start_at?'<a href="/api/calendar/event/'+e.id+'/ics">下载 .ics</a>':'<span class="muted">缺少时间，未生成日历项</span>')+'</div></div>').join(''):'<p class="muted">暂无已确认的日历项。</p>'
+}
+async function loadMailflow(){
+ const [cfg,cand,cal]=await Promise.all([api('mail/config'),api('candidates'),api('calendar')])
+ $('mailboxStatus').textContent=cfg.configured?'已连接 '+cfg.host+' / '+cfg.user+'（授权码仅在内存）':'未连接只读收件箱'
+ const form=$('mailboxForm')
+ for(const key of ['host','port','user','folder'])form.elements[key].value=cfg[key]||''
+ form.elements.password.value=''
+ renderCandidates(cand.rows);renderCalendar(cal.rows)
+}
+$('mailboxForm').onsubmit=async e=>{
+ e.preventDefault()
+ await api('mail/config',Object.fromEntries(new FormData(e.target)))
+ e.target.elements.password.value=''
+ notice('收件箱连接已保存在内存中');await loadMailflow()
+}
+$('clearMailbox').onclick=async()=>{await api('mail/config',{});notice('已清除连接');await loadMailflow()}
+$('syncMailbox').onclick=async()=>{
+ try{const d=await api('mail/sync',{});notice(d.status==='not-configured'?'请先保存收件箱连接':'同步完成，新增 '+d.added+' 条候选线索');await loadMailflow()}
+ catch(error){notice(error.message)}
+}
+$('candidateRows').onclick=async e=>{
+ const id=e.target.dataset.confirm||e.target.dataset.reject
+ if(!id)return
+ const field=name=>document.querySelector('[data-candidate-'+name+'="'+id+'"]')?.value||''
+ try{
+  if(e.target.dataset.confirm){
+   await api('mail/confirm',{id:Number(id),code:field('code').trim(),when_text:field('when')})
+   notice('已确认并加入日历')
+  }else{await api('mail/reject',{id:Number(id)});notice('已忽略该线索')}
+ }catch(error){notice(error.message)}
+ await loadMailflow()
+}
 meta=await api('meta')
 $('summary').textContent='中国大陆 '+num(meta.groups.CN||0)+' 个岗位　 /　中国香港 '+num(meta.groups.HK||0)+' 个岗位'
 $('stamp').textContent='最近观测 '+(meta.stamp||'未知')
@@ -425,4 +584,6 @@ if(meta.refresh_status?.length) $('stamp').title=meta.refresh_status.join('\n')
 await loadQueue();await search(Number(filters.get('page'))||1)
 if(location.hash) await switchTab(location.hash.slice(1))
 setInterval(()=>{if(tab==='queue'&&!document.hidden)loadQueue()},3500)
+await loadReminderCount()
+setInterval(()=>{if(!document.hidden){loadReminderCount();if(tab==='mailflow')loadMailflow();if(tab==='progress')loadProgress()}},60000)
 
