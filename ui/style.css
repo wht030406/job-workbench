@@ -41,7 +41,19 @@
 #clearDialog{max-width:min(460px,94vw)}
 #clearDialog p{line-height:1.65}
 #clearGo{background:#b52635;border-color:#b52635;color:white}
-#queueHistory{margin:30px 0 14px;font-size:20px}
+.queueitem{overflow-wrap:anywhere}
+.queueitem .status{display:inline-block;margin-bottom:6px}
+.brand,nav button{white-space:nowrap}
+@media(max-width:900px){
+ .head{gap:16px}
+ .head nav{gap:10px}
+ .local{display:none}
+}
+@media(max-width:560px){
+ .head{flex-direction:column;align-items:flex-start;height:auto;padding-top:12px;gap:4px}
+ .head nav{justify-content:space-between;gap:4px;overflow-x:auto}
+ .head nav button{padding:10px 0 9px}
+}
 
 .resume-progress{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0;padding:10px 14px;border-radius:8px;background:#eff4ff;color:#183665}
 .resume-progress progress{flex-basis:100%;width:100%;height:6px;accent-color:#315ac4}

@@ -11,7 +11,8 @@ if(filters.has('q')){
 $('query').value=''
 const tracking = ['已提交','投递中','邮件已发送','待核实']
 const busy = [...tracking,'生成中']
-const pending = row => row.selected && !tracking.includes(row.status)
+const isRecord = row => tracking.includes(row.status)
+const pending = row => row.selected && !isRecord(row)
 const removable = row => row.selected && !busy.includes(row.status)
 function notice(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>$('toast').hidden=true,4500)}
 window.addEventListener('unhandledrejection',e=>{notice(e.reason?.message||String(e.reason));console.error(e.reason)})
@@ -35,6 +36,7 @@ async function api(path,body){
 const selected=code=>queue.some(r=>r.code===code&&r.selected)
 function syncCounts(){
  const count=queue.filter(pending).length
+ $('historyCount').textContent=queue.filter(isRecord).length
  $('navCount').textContent=$('trayCount').textContent=count;$('tray').hidden=!count||tab!=='browse'
  document.querySelectorAll('[data-check]').forEach(el=>el.checked=selected(el.dataset.check))
  if($('detailSelect')) $('detailSelect').textContent=selected(current?.code)?'移出待投递':'＋ 加入待投递'
@@ -45,7 +47,9 @@ async function loadQueue(){
  const data=await api('queue')
  if(request!==queueRequest)return
  typicalSeconds=data.typical_seconds
- queue=data.rows;syncCounts();if(tab==='queue') renderQueue()
+ queue=data.rows;syncCounts()
+ if(tab==='queue') renderQueue()
+ if(tab==='history') renderHistory()
 }
 async function choose(code,on){
  try{await api('select',{code,selected:on});await loadQueue()}
@@ -140,12 +144,14 @@ $('saveFilter').onclick=()=>{const name=prompt('为这个筛选组合起个名�
 $('saved').onclick=()=>{const p=presets();$('savedRows').innerHTML=p.map((s,i)=>'<button data-preset="'+i+'">'+html(s.name)+'</button>').join(' ')||'<p class="muted">在筛选条件中点「保存组合」即可添加。</p>';$('savedBox').showModal()}
 $('savedRows').onclick=e=>{if('preset'in e.target.dataset){filters=new URLSearchParams(presets()[e.target.dataset.preset].query);$('query').value=filters.get('q')||'';filters.delete('q');$('savedBox').close();search()}}
 let templateCatalog, templateChoice='', templateJob='', templateSaving=false
+const tabs=['browse','queue','history','templates','profile']
+const showsApplications=()=>tab==='queue'||tab==='history'
 async function switchTab(value){
  if(value.startsWith('profile/')) value='profile'
- if(!['browse','queue','templates','profile'].includes(value)) value='browse'
- tab=value;for(const k of ['browse','queue','templates','profile'])$(k).hidden=k!==value
+ if(!tabs.includes(value)) value='browse'
+ tab=value;for(const k of tabs)$(k).hidden=k!==value
  document.querySelectorAll('nav button').forEach(el=>el.classList.toggle('current',el.dataset.tab===value))
- syncCounts();if(value==='queue')await loadQueue();if(value==='profile')await loadProfile();if(value==='templates')await loadTemplates()
+ syncCounts();if(showsApplications())await loadQueue();if(value==='profile')await loadProfile();if(value==='templates')await loadTemplates()
 }
 function openTab(value){
  if(location.hash==='#'+value) return switchTab(value)
@@ -244,13 +250,15 @@ function uploadRevision(row){
 }
 function queueCard(r){
  const base='/api/file/'+r.code+'/'+r.version
- return '<div class="queueitem"><span class="status">'+html(r.status)+'</span><h3>'+html(r.title)+'</h3><div>'+html(r.company)+'　<span class="muted">'+r.code+'</span></div>'+queueNote(r)+(r.channel?'<p>渠道　'+html(r.channel)+'　'+html(r.recipient)+'</p>':'')+(r.subject&&r.recipient?'<p>邮件主题　'+html(r.subject)+'</p>':'')+(r.receipt?'<p>回执　'+html(r.receipt)+'</p>':'')+'<div class="cardfoot">'+(r.version?'<button data-pages="'+r.pages+'" data-pdf="'+base+'/pdf">预览 PDF</button>'+(r.template_id==='uploaded-pdf'?'':'<a href="'+base+'/docx">Word 编辑副本</a>'): '')+revisionButtons(r)+(r.version&&r.template_id!=='uploaded-pdf'&&r.resume_engine==='Resume Matcher'&&!busy.includes(r.status)?'<button data-template-job="'+html(r.code)+'">更换 PDF 模板</button>':'')+external(r.target_url||r.url,r.status==='需处理'||r.channel==='原文办理'?'继续办理 ↗':'招聘原文 ↗')+(r.selected&&!busy.includes(r.status)?'<button data-remove="'+r.code+'">移除</button>':'')+generateButton(r)+'</div></div>'
+ return '<div class="queueitem"><span class="status">'+html(r.status)+'</span><h3>'+html(r.title)+'</h3><div>'+html(r.company)+'　<span class="muted">'+r.code+'</span></div>'+queueNote(r)+(r.channel?'<p>渠道　'+html(r.channel)+'　'+html(r.recipient)+'</p>':'')+(r.subject&&r.recipient?'<p>邮件主题　'+html(r.subject)+'</p>':'')+(r.receipt?'<p>回执　'+html(r.receipt)+'</p>':'')+'<div class="cardfoot">'+(r.version?'<button data-pages="'+r.pages+'" data-pdf="'+base+'/pdf">预览 PDF</button>'+(r.template_id==='uploaded-pdf'?'':'<a href="'+base+'/docx">Word 编辑副本</a>'): '')+revisionButtons(r)+(r.version&&r.template_id!=='uploaded-pdf'&&r.resume_engine==='Resume Matcher'&&!busy.includes(r.status)?'<button data-template-job="'+html(r.code)+'">更换 PDF 模板</button>':'')+external(r.target_url||r.url,r.status==='需处理'||r.channel==='原文办理'?'继续办理 ↗':'招聘原文 ↗')+(r.selected&&!busy.includes(r.status)?'<button data-remove="'+r.code+'">移除</button>':'')+(isRecord(r)?'':generateButton(r))+'</div></div>'
+}
+function renderHistory(){
+ const cards=queue.filter(isRecord).map(queueCard).join('')
+ $('historyRows').innerHTML=cards||'<p class="empty">暂无投递记录。开始投递后，可在这里查看进度。</p>'
 }
 function renderQueue(){
- const records=queue.filter(r=>tracking.includes(r.status))
  const cards=queue.filter(pending).map(queueCard).join('')
- $('qrows').innerHTML=(cards||'<p class="empty">暂无待投递岗位，可在岗位广场勾选职位。</p>')+
-   (records.length?'<h2 id="queueHistory">投递记录（'+records.length+'）</h2>'+records.map(queueCard).join(''):'')
+ $('qrows').innerHTML=cards||'<p class="empty">暂无待投递岗位，可在岗位广场勾选职位。</p>'
  $('clearQueue').disabled=clearing||!queue.some(removable)
  $('generate').disabled=!queue.some(canGenerate)
  $('submit').disabled=!queue.some(ready)
@@ -278,6 +286,14 @@ $('clearGo').onclick=async()=>{
  }
 }
 const ready=r=>r.selected&&r.version&&r.resume_engine==='Resume Matcher'&&!busy.includes(r.status)&&r.channel!=='原文办理'
+function previewResume(e){
+ const {pdf,pages}=e.target.dataset
+ if(!pdf)return
+ $('previewBody').innerHTML='<p><a href="'+html(pdf)+'" target="_blank" rel="noopener">打开 PDF 原文件 ↗</a></p>'+
+  Array.from({length:Number(pages)},(_,i)=>'<img alt="简历第 '+(i+1)+' 页" src="'+html(pdf.replace(/pdf$/,'page-'+String(i+1).padStart(3,'0')+'.png'))+'">').join('')
+ $('preview').showModal()
+}
+$('historyRows').onclick=previewResume
 $('qrows').onclick=e=>{
  const {edit,upload,send}=e.target.dataset
  if(edit||upload||send){
@@ -296,11 +312,14 @@ $('qrows').onclick=e=>{
   }
   return
  }
- if(e.target.dataset.templateJob){templateJob=e.target.dataset.templateJob;openTab('templates');return}if(e.target.dataset.pdf){const doc=e.target.dataset.pdf;const pages=Number(e.target.dataset.pages);$('previewBody').innerHTML='<p>'+'<a href="'+html(doc)+'" target="_blank" rel="noopener">打开 PDF 原文件 ↗</a>'+'</p>'+Array.from({length:pages},(_,i)=>'<img alt="简历第 '+(i+1)+' 页" src="'+doc.replace(/pdf$/,'page-'+String(i+1).padStart(3,'0')+'.png')+'">').join('');$('preview').showModal()}if(e.target.dataset.remove)choose(e.target.dataset.remove,false)}
+ if(e.target.dataset.templateJob){templateJob=e.target.dataset.templateJob;openTab('templates');return}
+ if(e.target.dataset.pdf)return previewResume(e)
+ if(e.target.dataset.remove)choose(e.target.dataset.remove,false)
+}
 $('generate').onclick=()=>generateResumes(queue)
 function confirmRows(rows){frozen=Object.fromEntries(rows.map(r=>[r.code,r.version]));$('confirmRows').innerHTML=rows.map(r=>'<p><b>'+html(r.company)+'　'+html(r.title)+'</b><br>'+html(r.channel)+'　'+html(r.recipient)+'　<a target="_blank" rel="noopener" href="/api/file/'+r.code+'/'+r.version+'/pdf">核对投递附件 PDF</a>　'+html(r.version.slice(0,8))+'</p>').join('');$('confirm').showModal()}
 $('submit').onclick=()=>confirmRows(queue.filter(ready))
-$('confirmGo').onclick=async()=>{$('confirm').close();const d=await api('batch/submit',{items:frozen});notice('已开始处理 '+d.queued+' 个岗位');await loadQueue()}
+$('confirmGo').onclick=async()=>{$('confirm').close();const d=await api('batch/submit',{items:frozen});notice('已开始处理 '+d.queued+' 个岗位，可在「投递记录」查看进度。');await loadQueue()}
 async function loadTemplates(){
  $('templateNote').textContent='正在读取样稿…'
  $('templateActions').hidden=true
@@ -424,5 +443,5 @@ $('stamp').textContent='最近观测 '+(meta.stamp||'未知')
 if(meta.refresh_status?.length) $('stamp').title=meta.refresh_status.join('\n')
 await loadQueue();await search(Number(filters.get('page'))||1)
 if(location.hash) await switchTab(location.hash.slice(1))
-setInterval(()=>{if(tab==='queue'&&!document.hidden)loadQueue()},3500)
+setInterval(()=>{if(showsApplications()&&!document.hidden)loadQueue()},3500)
 

@@ -14,7 +14,9 @@ git commit -m "为待投递列表增加筛选"
 git push -u origin HEAD
 ```
 
-在 GitHub 创建面向 `main` 的 PR。请另一位成员检查行为、隐私边界和回退方案，等待 Windows tests 通过后选择 Squash and merge。合并后远端功能分支自动清理。修复用 `fix/`，文档用 `docs/`。
+请将分支推送到 GitHub，创建目标为 `main` 的 PR。仓库所有者 @wht030406 可以直接更新主线。其他成员的 PR 必须经 @wht030406 批准，获批后如有新的代码改动，请重新申请审核。
+
+请在 PR 中说明行为变化、隐私边界和回退方案。建议等 Windows tests 通过后再使用 Squash and merge。合并后远端功能分支自动清理。修复用 `fix/`，文档用 `docs/`。
 
 | 开发方向 | 主要文件 | 联调重点 |
 | --- | --- | --- |

@@ -8,6 +8,7 @@
 !/requirements-optional.txt
 !/.github/
 /.github/*
+!/.github/CODEOWNERS
 !/.github/pull_request_template.md
 !/.github/workflows/
 /.github/workflows/*

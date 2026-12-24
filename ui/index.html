@@ -1,5 +1,11 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>寻职台 · 个人求职工作台</title><link rel="stylesheet" href="/assets/style.css"><script type="module" src="/assets/app.js"></script></head><body>
-<header><div class="frame head"><a class="brand" href="/" aria-label="寻职台首页"><i class="mark"><b></b></i>寻职台</a><nav><button data-tab="browse" class="current">岗位广场</button><button data-tab="queue">待投递 <em id="navCount">0</em></button><button data-tab="templates">简历模板</button><button data-tab="profile">个人材料</button></nav><span class="local"><i></i> 本机工作台</span></div></header>
+<header><div class="frame head"><a class="brand" href="/" aria-label="寻职台首页"><i class="mark"><b></b></i>寻职台</a><nav>
+ <button data-tab="browse" class="current">岗位广场</button>
+ <button data-tab="queue">待投递 <em id="navCount">0</em></button>
+ <button data-tab="history">投递记录 <em id="historyCount">0</em></button>
+ <button data-tab="templates">简历模板</button>
+ <button data-tab="profile">个人材料</button>
+</nav><span class="local"><i></i> 本机工作台</span></div></header>
 <main class="frame">
 <section id="browse"><div class="mast"><div><h1>岗位广场</h1><p id="summary">正在读取岗位库…</p></div><div class="mastRight"><span class="pulse"></span><span id="stamp"></span></div></div>
 <div class="searchrow"><label class="search"><i></i><input id="query" type="search" placeholder="搜索岗位、公司或岗位编号" aria-label="搜索岗位、公司或岗位编号"></label><button id="searchGo" class="primary">搜索岗位</button></div>
@@ -13,6 +19,10 @@
  <button id="clearQueue" disabled>清空待投递</button>
 </div>
 <div id="qrows"></div></section>
+<section id="history" hidden>
+ <div class="mast"><div><h1>投递记录</h1><p>查看投递进度、简历和回执。</p></div></div>
+ <div id="historyRows"></div>
+</section>
 <section id="templates" hidden>
   <div class="mast"><div><h1>简历模板</h1><p>用同一份主简历节选对比版式，选择生成 PDF 时使用的模板。</p></div></div>
   <div class="template-toolbar"><a href="/assets/reactive-templates.html">查看 Reactive Resume 模板展示 ↗</a></div>
