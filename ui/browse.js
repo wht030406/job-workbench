@@ -33,7 +33,9 @@ function listRows() {
     '><div class="rowbody"><div class="rowtitle" role="button" tabindex="0">' + html(r.title) + '</div><small>' +
     html(r.company) + '　' + html(r.city) + '</small><div class="tags">' +
     [r.kind, r.category, r.size].map(x => '<span class="tag">' + html(x) + '</span>').join('') +
-    (r.low != null ? '<span class="price">' + html(r.pay) + '</span>' : '') + '</div><small>' +
+    (r.low != null ? '<span class="price">' + html(r.pay) + '</span>' : '') +
+    (r.eligibility ? '<span class="tag eligibility' + (r.eligibility.status === '不符合' ? ' bad' : '') +
+      '" title="' + html(r.eligibility.reason) + '">' + html(r.eligibility.status) + '</span>' : '') + '</div><small>' +
     html(r.low == null ? '薪资未披露　' : '') + '截止 ' + html(r.deadline || '未披露') +
     '</small></div></div>').join('') || '<p class="empty">没有符合条件的岗位，可调整地区或清空筛选。</p>';
   $('rows').scrollTop = 0;
@@ -46,6 +48,7 @@ function chips() {
     since: '发布自',
     until: '截止前',
     min: '薪资下限',
+    eligibility: '毕业资格',
     known: '薪资已披露'
   };
   const entries = [...filters].filter(([k]) => !['region', 'order', 'page', 'q', 'currency', 'period'].includes(k));
@@ -122,6 +125,15 @@ async function show(code, mobile = true) {
     note.innerHTML = html(evidence.scope) + '　' + count + ' 人　' + external(evidence.evidence, '人数来源 ↗') + '　资料核对 ' + html(evidence.checked);
     $('detail').querySelector('.facts').after(note);
   }
+  const verdict = j.eligibility;
+  if (verdict) {
+    const note = document.createElement('p');
+    note.className = 'srcmeta';
+    note.innerHTML = '毕业资格　' + html(verdict.status) + '　' + html(verdict.reason) +
+      (verdict.source_url ? '　' + external(verdict.source_url, '规则来源 ↗') : '') +
+      (verdict.observed_at ? '　核对 ' + html(verdict.observed_at.slice(0, 10)) : '');
+    $('detail').querySelector('.facts').after(note);
+  }
   $('detail').scrollTop = 0;
   syncSelection();
   $('detailSelect').onclick = () => selectJob(code, !selected(code));
@@ -141,7 +153,7 @@ function filterDialog() {
     meta.facets[k].map(v => '<label><input name="' + k + '" type="checkbox" value="' + html(v) + '" ' +
     (filters.getAll(k).includes(v) ? 'checked' : '') + '>' + html(v) + '</label>').join('') + '</div>').join('');
   const form = $('filterForm');
-  for (const key of ['city', 'min', 'since', 'until']) form.elements[key].value = filters.get(key) || '';
+  for (const key of ['city', 'min', 'since', 'until', 'eligibility']) form.elements[key].value = filters.get(key) || '';
   form.elements.currency.value = filters.get('currency') || 'CNY';
   form.elements.period.value = filters.get('period') || 'monthly';
   form.elements.known.checked = filters.has('known');

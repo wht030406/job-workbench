@@ -32,8 +32,20 @@ function queueCard(r) {
     (!r.assisting && r.version && r.template_id !== 'uploaded-pdf' && r.resume_engine === 'Resume Matcher' && !busy.includes(r.status) ? '<button data-template-job="' +
     html(r.code) + '">更换 PDF 模板</button>' : '') +
     external(r.target_url || r.url, r.status === '需处理' || r.channel === '原文办理' ? '继续办理 ↗' : '招聘原文 ↗') +
-    (removable(r) ? '<button data-remove="' + r.code + '">移除</button>' : '') + (isRecord(r) ? '' : generateButton(r)) +
+    (removable(r) ? '<button data-remove="' + r.code + '">移除</button>' : '') + '<button data-timeline="' + html(r.code) + '">时间轴</button>' +
+    (isRecord(r) ? '' : generateButton(r)) +
     '</div></div>';
+}
+
+async function showTimeline(code){
+ const row=queue.find(r=>r.code===code)
+ $('timelineTitle').textContent=row?row.company+' · '+row.title:code
+ $('timelineBody').innerHTML='<p class="muted">正在读取时间轴…</p>'
+ $('timeline').showModal()
+ try{
+  const data=await api('timeline/'+code+'?limit=50')
+  $('timelineBody').innerHTML=data.rows.length?'<ol class="timeline">'+data.rows.map(e=>'<li><time>'+html(e.display_time||e.recorded_at)+'</time><span>'+html(e.summary)+'</span><small>'+html(e.source_label||e.source)+(e.kind==='migration'?'　启用时间轴前的状态快照':'')+(e.payload?.reason?'　'+html(e.payload.reason):'')+'</small></li>').join('')+'</ol>':'<p class="empty">暂无事件记录。</p>'
+ }catch(error){$('timelineBody').innerHTML='<p class="muted">读取失败。'+html(error.message)+'</p>'}
 }
 
 export function renderHistory() {
@@ -105,6 +117,7 @@ export function initApplications(openTemplates) {
     }
   };
   $('historyRows').onclick = e => {
+    if (e.target.dataset.timeline) return showTimeline(e.target.dataset.timeline);
     if (!e.target.dataset.resolve) return previewResume(e);
     const row = queue.find(r => r.code === e.target.dataset.resolve && r.status === '待核实');
     if (!row?.attempt) return;
@@ -121,6 +134,7 @@ export function initApplications(openTemplates) {
   $('markSent').onclick = () => resolveResult('sent');
   $('markMissing').onclick = () => resolveResult('not_sent');
   $('qrows').onclick = e => {
+    if (e.target.dataset.timeline) return showTimeline(e.target.dataset.timeline);
     if (e.target.dataset.assist) return startAssist(e.target.dataset.assist);
     const {
       edit,

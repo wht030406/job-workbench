@@ -4,12 +4,13 @@ from datetime import datetime
 import re
 import sqlite3
 
+from src.tracking import progress, timeline, scheduler, eligibility, reminders
 from src.catalog import company_sizes
 from src.catalog.storage import connect as connect_jobs
 
 
 CODES = re.compile(r"(CN|HK)-[A-F0-9]{14}")
-BUSY = ("生成中","投递中","已提交","邮件已发送","待核实")
+BUSY = ("生成中", *progress.RECORD_STATUSES)
 
 
 @contextmanager
@@ -33,6 +34,7 @@ def init(data, state):
     with closing(sqlite3.connect(data/"jobs.sqlite")) as db:
         company_sizes.create_table(db)
     with state() as db:
+        db.execute("PRAGMA journal_mode=WAL")
         db.execute("""CREATE TABLE IF NOT EXISTS items(code TEXT PRIMARY KEY, selected INTEGER DEFAULT 1,
                    status TEXT DEFAULT '已选', note TEXT DEFAULT '', folder TEXT DEFAULT '', version TEXT DEFAULT '',
                    channel TEXT DEFAULT '', recipient TEXT DEFAULT '', subject TEXT DEFAULT '', stamp TEXT DEFAULT '',
@@ -57,14 +59,26 @@ def init(data, state):
         db.execute("""CREATE TABLE IF NOT EXISTS submission_checks(
                    attempt TEXT PRIMARY KEY, code TEXT, version TEXT, previous_note TEXT,
                    resolution TEXT, checked_at TEXT)""")
+        timeline.migrate(db)
+        scheduler.create_tables(db)
+        scheduler.expire_leases(db, timeline.utcnow())
+        eligibility.create_tables(db)
+        reminders.create_tables(db)
+        interrupted = db.execute("SELECT code,status FROM items WHERE status IN ('投递中','生成中')").fetchall()
         db.execute("""UPDATE items SET status='需处理',note='工作台在提交前中断，请核对后再试。'
                       WHERE status='投递中' AND submit_phase='preparing'""")
         db.execute("UPDATE items SET status='待核实',note='服务在提交期间中断，请核实官网或邮件记录。' WHERE status='投递中'")
         db.execute("UPDATE items SET status='可预览',note='更新中断，已保留上一版。' WHERE status='生成中' AND version!='' AND resume_engine='Resume Matcher'")
         db.execute("UPDATE items SET status='待生成',note='服务已重新启动，可重新生成。' WHERE status='生成中'")
+        for row in interrupted:
+            after = db.execute("SELECT status FROM items WHERE code=?", (row["code"],)).fetchone()[0]
+            timeline.record_transition(db, row["code"], row["status"], after, reason="服务启动时修复中断状态")
 
 
 def update(state, code,**changes):
     changes["stamp"]=datetime.now().isoformat(timespec="seconds")
     with state() as db:
+        before=db.execute("SELECT status FROM items WHERE code=?",(code,)).fetchone()
         db.execute("UPDATE items SET "+",".join(k+"=?" for k in changes)+" WHERE code=?",[*changes.values(),code])
+        if "status" in changes and before:
+            timeline.record_transition(db,code,before["status"],changes["status"])

@@ -5,9 +5,12 @@ import { isRecord, loadQueue, onQueueChange, pending, queue } from './queue.js';
 import { initApplications, renderHistory, renderQueue } from './applications.js';
 import { initTemplates, loadTemplates, setTemplateJob } from './templates.js';
 import { initProfile, loadProfile } from './profile.js';
+import { loadRules, loadReminderCount } from './rules.js';
+import { loadMailflow } from './mailflow.js';
+import { loadProgress } from './progress.js';
 
 let tab = 'browse';
-const tabs = ['browse', 'queue', 'history', 'templates', 'profile'];
+const tabs = ['browse', 'queue', 'history', 'templates', 'profile', 'rules', 'mailflow', 'progress'];
 const showsApplications = () => tab === 'queue' || tab === 'history';
 
 function syncCounts() {
@@ -27,6 +30,9 @@ async function switchTab(value) {
   syncCounts();
   if (showsApplications()) await loadQueue();
   if (value === 'profile') await loadProfile();
+  if (value === 'rules') await loadRules();
+  if (value === 'mailflow') await loadMailflow();
+  if (value === 'progress') await loadProgress();
   if (value === 'templates') await loadTemplates();
 }
 
@@ -58,6 +64,7 @@ initApplications(code => {
 });
 initTemplates(openTab);
 initProfile();
+$('reminderBell').onclick = () => openTab('rules');
 initBrowse(await loadMeta());
 await loadQueue();
 await searchSavedPage();
@@ -65,3 +72,11 @@ if (location.hash) await switchTab(location.hash.slice(1));
 setInterval(() => {
   if (showsApplications() && !document.hidden) loadQueue();
 }, 3500);
+
+await loadReminderCount();
+setInterval(() => {
+  if (document.hidden) return;
+  loadReminderCount();
+  if (tab === 'mailflow' && !$('mailflow').querySelector('input:focus') && !$('mailboxForm').elements.password.value) loadMailflow();
+  if (tab === 'progress' && !$('progress').querySelector('select:focus')) loadProgress();
+}, 60000);

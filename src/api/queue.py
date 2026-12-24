@@ -6,6 +6,8 @@ from statistics import median
 
 from flask import Blueprint, abort, jsonify, request
 
+from src.tracking import progress, timeline
+from src.tracking.progress import RECORD_STATUSES
 from .storage import BUSY, CODES
 
 
@@ -18,7 +20,7 @@ def blueprint(state, catalogue, assistant):
             result=[]
             durations=[r[0] for r in db.execute("SELECT generation_seconds,folder FROM items WHERE generation_seconds>0 ORDER BY stamp DESC LIMIT 30")
                        if (Path(r[1])/"用时.json").is_file()]
-            for r in db.execute("SELECT * FROM items WHERE selected=1 OR status IN ('已提交','邮件已发送','待核实','投递中') ORDER BY stamp DESC,code"):
+            for r in db.execute(f"SELECT * FROM items WHERE selected=1 OR status IN ({','.join('?' for _ in RECORD_STATUSES)}) ORDER BY stamp DESC,code", RECORD_STATUSES):
                 job=cat.execute("SELECT title,company,url FROM jobs WHERE code=?",(r["code"],)).fetchone()
                 if job:
                     item=dict(r)
@@ -71,6 +73,8 @@ def blueprint(state, catalogue, assistant):
                        (row["attempt"],row["code"],row["version"],row["note"],body["result"],now))
             db.execute("UPDATE items SET status=?, note=?, stamp=?, selected=? WHERE code=?",
                        (status,note,now,row["selected"] if confirmed else 1,row["code"]))
+            timeline.record_transition(db, row["code"], row["status"], status, reason=note)
+            progress.plan(db, row["code"], status)
         return jsonify(status=status)
 
 

@@ -1,11 +1,13 @@
 """Coordinate generation, version checks, delivery and interrupted receipts."""
 from datetime import date
 import json
+import logging
 from pathlib import Path
 from time import time
 
 from src.resume import resume_examples as examples
 from src.application import workbench_tasks as tasks
+from src.tracking import eligibility, progress as tracking_progress
 
 
 def execute_one(code, action, template, *, state, update, get_job, mail_settings):
@@ -55,6 +57,11 @@ def execute_one(code, action, template, *, state, update, get_job, mail_settings
             raise tasks.NeedsInput("招聘渠道发生变化，请重新生成并核对。")
         if job["channel"] not in ("招聘邮箱", "北森网申"):
             raise tasks.NeedsInput("请在招聘原文完成此岗位的申请。")
+        with state() as db:
+            policy=eligibility.policy_for(db,job["company"],job.get("graduation","") or "")
+            allowed,limit_note,_=eligibility.check_attempts(db,job,policy)
+        if not allowed:
+            raise tasks.NeedsInput(limit_note)
         archive, record = tasks.archive_submission(job, item, folder)
         pdf = archive/"resume.pdf"
         if job["channel"]=="招聘邮箱":
@@ -82,3 +89,12 @@ def execute_one(code, action, template, *, state, update, get_job, mail_settings
             except OSError:
                 note+=" 归档写入失败，请检查磁盘。"
         update(code,status=status,note=note)
+    else:
+        # Once the receipt is saved, tracking failures must not undo confirmation.
+        try:
+            with state() as db:
+                key=eligibility.archive_key(archive/"投递记录.json", tasks.OUTPUT/"投递归档")
+                eligibility.record_attempt(db, job, dedupe_key=key)
+                tracking_progress.plan(db,code,status)
+        except Exception:
+            logging.getLogger(__name__).exception("Tracking failed for %s, will rebuild on startup", code)

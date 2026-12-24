@@ -11,7 +11,16 @@ from src.catalog import company_sizes
 from src.catalog.details import detail
 from src.catalog.query import display, degree_label, degree_clause
 from src.application.channels import route
+from src.tracking import eligibility
 from .storage import CODES
+
+
+def annotate(rows, db):
+    profile=eligibility.profile(db)
+    for row in rows:
+        row["eligibility"]=eligibility.evaluate(row,profile,
+            eligibility.policy_for(db,row.get("company",""),row.get("graduation","") or ""))
+    return rows
 
 
 COLS = "code,first,active,region,category,kind,title,company,city,low,high,period,currency,posted,observed,deadline,degree,graduation,url,source"
@@ -61,7 +70,7 @@ def get_job(catalogue, code, *, fetch_missing=True):
     return j
 
 
-def blueprint(catalogue, get_job, get_metadata, token):
+def blueprint(catalogue, get_job, get_metadata, token, state):
     bp = Blueprint("catalogue", __name__)
 
     @bp.get("/api/meta")
@@ -102,20 +111,36 @@ def blueprint(catalogue, get_job, get_metadata, token):
             params.extend(sizes)
         sort={"recent":"posted DESC, observed DESC","closing":"(deadline=''),deadline ASC,posted DESC",
               "seen":"first DESC,observed DESC,posted DESC"}.get(q.get("order"),"posted DESC,observed DESC")
-        with closing(catalogue()) as db:
+        verdict=q.get("eligibility")
+        if verdict and verdict not in eligibility.STATUSES:
+            abort(400,description="未知的毕业资格状态。")
+        with closing(catalogue()) as db, state() as store:
             if q.getlist("degree"):
                 clause, values=degree_clause(db,q.getlist("degree"))
                 where.append(clause)
                 params.extend(values)
             condition=" FROM jobs LEFT JOIN company_sizes s ON s.employer=jobs.company WHERE "+" AND ".join(where)
-            count=db.execute("SELECT count(*)"+condition,params).fetchone()[0]
-            page=max(1,min(int(q.get("page",1)),max(1,(count+19)//20)))
-            rows=[display(r) for r in db.execute("SELECT "+COLS+", "+size_value+" AS size"+condition+" ORDER BY "+sort+", code LIMIT 20 OFFSET ?",[*params,(page-1)*20])]
+            select="SELECT "+COLS+", "+size_value+" AS size"+condition+" ORDER BY "+sort+", code"
+            if verdict:
+                matches=[r for r in annotate([display(r) for r in db.execute(select,params)],store)
+                         if r["eligibility"]["status"]==verdict]
+                count=len(matches)
+                page=max(1,min(int(q.get("page",1)),max(1,(count+19)//20)))
+                rows=matches[(page-1)*20:page*20]
+            else:
+                count=db.execute("SELECT count(*)"+condition,params).fetchone()[0]
+                page=max(1,min(int(q.get("page",1)),max(1,(count+19)//20)))
+                rows=annotate([display(r) for r in db.execute(select+" LIMIT 20 OFFSET ?",
+                                                              [*params,(page-1)*20])],store)
         return jsonify(rows=rows,total=count,page=page)
 
 
     @bp.get("/api/job/<code>")
     def get_detail(code):
-        return jsonify(get_job(code, fetch_missing=False))
+        j=get_job(code, fetch_missing=False)
+        with state() as db:
+            annotate([j],db)
+        return jsonify(j)
+
 
     return bp

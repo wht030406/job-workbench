@@ -3,6 +3,7 @@ from datetime import datetime
 
 from flask import Blueprint, abort, jsonify, request
 
+from src.tracking import timeline
 from src.resume import resume_styles as styles
 from .storage import BUSY
 from .templates import default_template
@@ -46,6 +47,8 @@ def blueprint(state, assistant, pool, execute_one):
                     db.execute("""UPDATE items SET status='投递中',note='正在准备投递',
                                   attempt=lower(hex(randomblob(16))), submit_phase='preparing', stamp=? WHERE code=?""",
                                (datetime.now().isoformat(timespec="seconds"),code))
+                timeline.record_transition(db, code, row["status"], "投递中" if action=="submit" else "生成中",
+                                           reason="已排队，等待投递" if action=="submit" else "已排队，等待生成")
                 queued.append(code)
         for code in queued:
             pool.submit(execute_one,code,action,template)

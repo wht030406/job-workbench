@@ -11,7 +11,7 @@ try {
   for (const box of document.querySelectorAll('input[type=checkbox]')) {
     const item = items.get(box.value)
     box.checked = Boolean(item?.selected)
-    box.disabled = ['生成中','投递中','已提交','邮件已发送','待核实'].includes(item?.status)
+    box.disabled = ['生成中','投递中','已提交','邮件已发送','待核实','已送达','已查看','笔试','面试','offer','拒信'].includes(item?.status)
     box.onchange = async () => {
       box.disabled = true
       try {

@@ -55,6 +55,9 @@ class SubmissionTests(unittest.TestCase):
         self.run_fake(close)
         self.assertEqual(self.read()["status"],"需处理")
         self.assertEqual(self.resolve(self.read()["attempt"],"sent").status_code,409)
+        web.init()
+        with web.state() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM attempts").fetchone()[0], 0)
 
     def test_closed_after_click(self):
         def close(*args,before_submit):
@@ -97,3 +100,17 @@ class SubmissionTests(unittest.TestCase):
         self.run_fake(submitted)
         self.assertEqual(self.read()["receipt"],"fixture receipt")
         self.assertEqual(self.enqueue(),0)
+        web.init()
+        with web.state() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM attempts").fetchone()[0], 1)
+
+    def test_tracking_error_preserves_receipt(self):
+        def submitted(*args,before_submit):
+            before_submit()
+            return "已提交", "fixture receipt"
+        with patch.object(web.progress, "plan", side_effect=RuntimeError("tracking failure")), \
+                self.assertLogs("src.api.worker", level="ERROR"):
+            self.run_fake(submitted)
+        self.assertEqual(self.read()["status"], "已提交")
+        self.assertEqual(self.read()["receipt"], "fixture receipt")
+        self.assertEqual(self.enqueue(), 0)

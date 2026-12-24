@@ -4,7 +4,7 @@ import { notice } from './dom.js';
 export let queue = [];
 export let typicalSeconds = null;
 let queueRequest = 0;
-const tracking = ['已提交', '投递中', '邮件已发送', '待核实'];
+const tracking = ['已提交', '投递中', '邮件已发送', '待核实','已送达','已查看','笔试','面试','offer','拒信'];
 export const busy = [...tracking, '生成中'];
 export const isRecord = row => tracking.includes(row.status);
 export const pending = row => row.selected && !isRecord(row);

@@ -160,3 +160,15 @@ iframe{width:100%;height:calc(100% - 60px);border:0}
   .head nav{justify-content:space-between;gap:4px;overflow-x:auto}
   .head nav button{padding:10px 0 9px}
 }
+
+.head nav{min-width:0;max-width:100%;overflow-x:auto}
+#reminderBell{white-space:nowrap}
+@media(max-width:1230px){
+  .head{gap:16px}
+  .head nav{gap:12px}
+  .local{display:none}
+}
+@media(max-width:560px){
+  .head{position:relative;gap:4px}
+  #reminderBell{position:absolute;top:6px;right:0;padding:4px 10px}
+}
