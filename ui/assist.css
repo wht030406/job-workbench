@@ -1,0 +1,10 @@
+#assistDialog{width:min(760px,95vw);max-width:95vw}
+#assistTarget{font-weight:650;overflow-wrap:anywhere}
+#assistFields{max-height:45vh;overflow:auto}
+.assistBar,.assistBar label{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#assistDialog input[type=checkbox]{width:18px;height:18px;accent-color:#2357cc}
+.assistRow{display:grid;grid-template-columns:22px minmax(90px,1fr) 2fr;gap:10px;border-top:1px solid var(--line);padding:10px 4px;align-items:start;overflow-wrap:anywhere;font-size:14px}
+.assistRow small{display:block;color:#576d89}
+.assistRow select{max-width:100%;padding:4px 7px;margin-top:4px}
+.assistRow span:last-child{white-space:pre-wrap}
+#assistStatus{color:#224b9d;font-size:14px}

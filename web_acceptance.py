@@ -3,6 +3,7 @@ import argparse
 import json
 import tempfile
 import threading
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -10,6 +11,8 @@ from playwright.sync_api import sync_playwright, expect
 from werkzeug.serving import make_server
 import workbench as web
 import workbench_tasks as tasks
+from job_catalog.model import Job
+from job_catalog.storage import save
 
 
 def check_generation(tmp):
@@ -39,16 +42,33 @@ def check_generation(tmp):
 
 
 def check_ui(tmp):
-    web.STATE=tmp/"ui.sqlite"
-    web.init()
+    """Exercise all tabs without depending on the operator's local job or document library."""
+    with patch.multiple(web, DATA=tmp, STATE=tmp/"ui.sqlite", FACETS=(None, None)), \
+            patch.multiple(tasks, PERSONAL=tmp/"personal", OUTPUT=tmp, materials=lambda: []):
+        web.init()
+        with closing(web.connect_jobs(tmp)) as db, db:
+            save(db, [Job("HK", "fixture", str(i), f"测试实习 {i}", "训练样例", "香港",
+                          "工程研发", "实习", f"https://example.invalid/{i}", description="Test position")
+                      for i in range(30)])
+        run_ui(tmp)
+
+
+def run_ui(tmp):
     server=make_server("127.0.0.1",0,web.app,threaded=True)
     base="http://127.0.0.1:"+str(server.server_port)
     threading.Thread(target=server.serve_forever,daemon=True).start()
-    fixture=next((web.ROOT/"验收样例").rglob("resume.pdf"))
+    fixture=tmp/"example"/"resume.pdf"
+    pages=fixture.parent/"pages"
+    pages.mkdir(parents=True)
     try:
         with sync_playwright() as pw:
             browser=pw.chromium.launch(channel="msedge")
             page=browser.new_page(viewport={"width":1440,"height":940})
+            page.set_content("<h1>Fixture</h1><h1 style='break-before:page'>Experience</h1>")
+            page.pdf(path=str(fixture))
+            page.screenshot(path=str(pages/"page-001.png"))
+            page.set_content("<h1>Experience</h1>")
+            page.screenshot(path=str(pages/"page-002.png"))
             errors=[]
             page.on("pageerror",lambda err:errors.append(str(err)))
             page.goto(base)
@@ -73,7 +93,7 @@ def check_ui(tmp):
                 page.get_by_text("请在「个人材料」添加旧简历或经历后，重新生成。").wait_for(timeout=20000)
             with web.state() as db:
                 code=db.execute("SELECT code FROM items WHERE selected=1").fetchone()[0]
-            with patch.object(tasks,"OUTPUT",fixture.parents[4]):
+            with patch.object(tasks,"OUTPUT",tmp):
                 web.update(code,status="可预览",folder=str(fixture.parent),version=tasks.digest(fixture),note="")
                 page.get_by_role("button",name="预览 PDF").click()
                 preview=page.locator("#previewBody img").first
@@ -146,6 +166,7 @@ def check_ui(tmp):
         print("Desktop/mobile, filters, selection, forms, mock mail, version lock and recovery passed.",flush=True)
     finally:
         server.shutdown()
+        server.server_close()
 
 
 if __name__=="__main__":

@@ -14,6 +14,15 @@
 /.github/workflows/*
 !/.github/workflows/checks.yml
 !/*.py
+/job_catalog/*
+/workbench_app/*
+/job_services/*
+!/job_catalog/
+!/workbench_app/
+!/job_services/
+!/job_catalog/*.py
+!/workbench_app/*.py
+!/job_services/*.py
 /pm1219.py
 !/启动求职工作台.cmd
 !/筛选条件.json

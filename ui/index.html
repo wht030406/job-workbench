@@ -1,4 +1,12 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>寻职台 · 个人求职工作台</title><link rel="stylesheet" href="/assets/style.css"><script type="module" src="/assets/app.js"></script></head><body>
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>寻职台 · 个人求职工作台</title>
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/templates.css">
+<link rel="stylesheet" href="/assets/profile.css">
+<link rel="stylesheet" href="/assets/applications.css">
+<link rel="stylesheet" href="/assets/assist.css">
+<script type="module" src="/assets/app.js"></script>
+</head><body>
 <header><div class="frame head"><a class="brand" href="/" aria-label="寻职台首页"><i class="mark"><b></b></i>寻职台</a><nav>
  <button data-tab="browse" class="current">岗位广场</button>
  <button data-tab="queue">待投递 <em id="navCount">0</em></button>
@@ -42,6 +50,18 @@
 </main><aside id="tray" hidden><span>已选 <b id="trayCount">0</b> 个岗位</span><button data-tab="queue">查看待投递　→</button></aside>
 <dialog id="filters"><form id="filterForm"><div class="dialoghead"><h2>筛选条件</h2><button type="button" class="close" aria-label="关闭">×</button></div><div id="facets"></div><div class="fields"><label>城市<input name="city" placeholder="如 深圳、上海"></label><label>薪资下限<input type="number" name="min" min="0" placeholder="不限"></label><label>币种<select name="currency"><option>CNY</option><option>HKD</option></select></label><label>计薪周期<select name="period"><option value="monthly">月薪</option><option value="daily">日薪</option><option value="hourly">时薪</option><option value="yearly">年薪</option></select></label><label>发布于此日之后（含）<input type="date" name="since"></label><label>截止于此日之前（含）<input type="date" name="until"></label></div><label class="checklabel"><input type="checkbox" name="known" value="1">仅显示已披露薪资</label><div class="actions"><button type="button" id="reset">清空筛选</button><button type="button" id="saveFilter">保存组合</button><button class="primary">应用筛选</button></div></form></dialog>
 <dialog id="savedBox"><div class="dialoghead"><h2>已存筛选</h2><button class="close">×</button></div><div id="savedRows"></div></dialog><dialog id="preview"><div class="dialoghead"><h2>简历预览</h2><button class="close">×</button></div><div id="previewBody"></div></dialog><dialog id="editResume"><div class="dialoghead"><h2>在线修改正文</h2><button class="close">×</button></div><p id="editTarget"></p><div id="editFields"></div><div class="actions"><button id="saveRevision" class="primary">保存并预览 PDF</button></div></dialog><dialog id="confirm"><div class="dialoghead"><h2>提交本批申请</h2><button class="close">×</button></div><div id="confirmRows"></div><div class="actions"><button class="close">返回核对</button><button class="primary" id="confirmGo">确认投递</button></div></dialog>
+<dialog id="assistDialog" aria-labelledby="assistTitle">
+ <div class="dialoghead"><h2 id="assistTitle">智能填表</h2><button id="endAssist">结束并关闭网申窗口</button></div>
+ <p id="assistTarget"></p>
+ <p class="muted">在 Edge 中登录并打开申请表，然后回到这里识别当前页。换页或新增经历后可再次识别。请在官网自行核对、上传附件与提交，网站可能自动保存草稿。</p>
+ <div class="assistBar">
+  <button id="scanAssist">识别当前页</button>
+  <label><input type="checkbox" id="assistAI"> 用 Codex 识别陌生字段名</label>
+ </div>
+ <p role="status" id="assistStatus"></p>
+ <div id="assistFields"></div>
+ <div class="actions"><button id="applyAssist" class="primary" disabled>填写所选</button></div>
+</dialog>
 <dialog id="resolveDialog" aria-labelledby="resolveTitle" aria-describedby="resolveInfo">
  <div class="dialoghead"><h2 id="resolveTitle">核实投递结果</h2><button class="close" aria-label="关闭">×</button></div>
  <p id="resolveTarget"></p>
