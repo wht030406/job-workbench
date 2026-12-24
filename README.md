@@ -1,0 +1,46 @@
+# 寻职台 · Job Workbench
+
+本地运行的岗位检索、简历预览和投递跟踪工具。每位成员使用独立的本机数据库。团队通过 GitHub 共享代码。
+
+## Windows 快速启动
+
+请先安装 Git 和 Python 3.11，在 PowerShell 中运行以下命令。
+
+```powershell
+git clone https://github.com/wht030406/job-workbench.git
+Set-Location job-workbench
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -X utf8 -m unittest discover -v
+.\.venv\Scripts\python.exe workbench.py
+```
+
+打开 [本机工作台](http://127.0.0.1:8717/)。首次启动会创建空库。以后可双击「启动求职工作台.cmd」。本地服务仅供单人使用，请保留回环地址。
+
+## 可选模块
+
+- 岗位采集需要本机网络与各来源的访问条件。先安装可选依赖，再在项目目录运行 `.\.venv\Scripts\python.exe -X utf8 jobs.py refresh`。会访问招聘网站并更新本机数据库。只重建简报可使用 `jobs.py report`。
+- OpenCLI 需要本地浏览器桥接和成员自己的登录会话。JobSpy、文档处理工具和 OpenCLI 可用以下命令安装。
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-optional.txt
+npm ci --prefix tools/opencli
+```
+
+- 简历生成需本机已登录的 Codex CLI。准备自己的材料并确认允许交给模型处理。Resume Matcher 的后端使用独立的 Python 3.14 环境，前端按其 package.json 指定的 Node 版本构建。另需 uv 和 Microsoft Edge。首次安装可在仓库根目录执行以下命令。
+
+```powershell
+git clone https://github.com/srbhr/Resume-Matcher.git tools/resume-matcher
+git -C tools/resume-matcher checkout --detach 959e4587dab33d7ff849d822b8182e11e7669dfc
+uv sync --directory tools/resume-matcher/apps/backend --frozen
+npm ci --prefix tools/resume-matcher/apps/frontend
+npm ci --prefix tools/matcher-print
+node tools/matcher-print/build.mjs
+$env:WORKBENCH_DOC_PYTHON = (Resolve-Path '.\.venv\Scripts\python.exe').Path
+```
+
+设置文档解释器后，在同一终端启动工作台。工具版本见 [依赖记录](tools/upstream-versions.txt)。本仓库不附带求职账号、个人材料、岗位数据库或已经生成的简历。
+
+## 参与开发
+
+请阅读 [协作说明](CONTRIBUTING.md)。自动检查仅运行单元测试和前端语法检查，不执行真实采集或投递。

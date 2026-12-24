@@ -1,0 +1,9 @@
+{
+  "regions": [], "cities": [], "categories": [], "types": [], "sizes": [],
+  "keywords": [], "exclude": [], "degrees": [], "graduations": [],
+  "posted_since": "", "salary_min": {}, "include_unknown_pay": true,
+  "daily_recommendations": {
+    "mainland_cities": ["深圳"], "include_hong_kong": true,
+    "nationwide_months": [2, 3, 4, 5, 8, 9, 10]
+  }
+}

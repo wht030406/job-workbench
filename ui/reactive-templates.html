@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reactive Resume 模板 · 寻职台</title>
+  <link rel="stylesheet" href="/assets/reactive-templates.css">
+  <script type="module" src="/assets/reactive-templates.js"></script>
+</head>
+<body>
+  <header><nav><a href="/#queue">← 返回待投递</a><a href="https://rxresu.me/templates" target="_blank" rel="noreferrer">Reactive Resume 官网 ↗</a></nav></header>
+  <main>
+    <h1>Reactive Resume 模板</h1>
+    <p class="intro">查看 18 个官方模板的示例与完整 PDF。单栏适合按顺序展示技术经历，双栏可以把技能、联系方式放在侧栏。</p>
+    <details class="usage">
+      <summary>怎样用于岗位简历</summary>
+      <p>点卡片看放大图和示例 PDF。「在官网用此模板」打开空白模板，每张预览均使用官方示例资料。</p>
+      <p>想看自己的内容时，可下载工作台的岗位 PDF，在 Reactive Resume 的 Documents 中选择 Import，导入 PDF 并选择本地读取。核对文字后可在编辑器切换模板、导出 PDF。</p>
+      <p><a href="/#queue">到待投递下载岗位 PDF</a></p>
+      <a href="https://docs.rxresu.me/guides/importing-resumes" target="_blank" rel="noreferrer">官方导入说明 ↗</a>
+    </details>
+    <div class="toolbar" aria-label="按版式筛选">
+      <button type="button" data-layout="all" aria-pressed="true">全部 18</button>
+      <button type="button" data-layout="one" aria-pressed="false">单栏 10</button>
+      <button type="button" data-layout="two" aria-pressed="false">双栏 8</button>
+    </div>
+    <section id="gallery" aria-label="模板列表"></section>
+  </main>
+  <dialog id="preview">
+    <div class="heading"><h2 id="preview-name"></h2><button id="close" type="button">关闭</button></div>
+    <img id="large-image" alt="">
+    <p class="actions"><a id="preview-pdf" target="_blank" rel="noreferrer">查看官方示例 PDF ↗</a><a id="use-template" target="_blank" rel="noreferrer">在官网用此模板 ↗</a></p>
+  </dialog>
+</body>
+</html>

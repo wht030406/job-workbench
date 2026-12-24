@@ -1,0 +1,4 @@
+# Local dependency checkouts, relative to tools/
+job_radar e940819dbf4d1a48a700e806efa319307fe9371c
+jobspy c1be997b61d6acefec8328f5f56c968ceef7e28a
+resume-matcher 959e4587dab33d7ff849d822b8182e11e7669dfc
