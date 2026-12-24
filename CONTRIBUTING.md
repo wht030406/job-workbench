@@ -22,14 +22,14 @@ git push -u origin HEAD
 
 | 开发方向 | 主要文件 | 联调重点 |
 | --- | --- | --- |
-| 岗位采集 | `job_catalog/` 下的 `campus`、`opencli`、`jobspy`、`radar`、`discovery`、`sync` | 新来源先转成 `model.Job`，记录采集失败 |
-| 搜索与岗位库 | `job_catalog/` 下的 `storage`、`query`、`details`、`digest`，`workbench_app/catalogue.py`，`ui/browse.js` | 稳定编号、去重、页面筛选和命令行筛选 |
-| 材料与简历 | `material_library.py`、`job_services/resumes.py`、`matcher_*.py`、`resume_*.py`，前后端的 profile、templates、revisions、resumes | 母版来源、双页校验、预览版本一致 |
-| AI 与辅助填表 | `job_services/codex.py`、`job_services/form_matching.py`、`form_assist.py`、`form_session.py`、`workbench_app/assist.py`、`ui/assist.js` | 识别、人工勾选、写入与回读，保持已有值 |
-| 任务与跟踪 | `workbench_app/` 下的 `queue`、`batch`、`worker`、`storage`，`ui/queue.js`、`ui/applications.js` | 任务互斥、状态恢复、人工核实与防重复提交 |
-| 投递渠道与归档 | `job_services/` 下的 `channels`、`email_delivery`、`site_delivery`、`archive` | 核验主体、附件摘要和回执，区分提交前中断与回执丢失 |
+| 岗位采集 | `src/catalog/` 下的 `campus`、`opencli`、`jobspy`、`radar`、`discovery`、`sync` | 新来源先转成 `model.Job`，记录采集失败 |
+| 搜索与岗位库 | `src/catalog/` 下的 `storage`、`query`、`details`、`digest`，`src/api/catalogue.py`，`ui/browse.js` | 稳定编号、去重、页面筛选和命令行筛选 |
+| 材料与简历 | `src/resume/material_library.py`、`src/resume/resumes.py`、`matcher_*.py`、`resume_*.py`，前后端的 profile、templates、revisions、resumes | 母版来源、双页校验、预览版本一致 |
+| AI 与辅助填表 | `src/application/codex.py`、`src/assistant/form_matching.py`、`src/assistant/form_assist.py`、`src/assistant/form_session.py`、`src/api/assist.py`、`ui/assist.js` | 识别、人工勾选、写入与回读，保持已有值 |
+| 任务与跟踪 | `src/api/` 下的 `queue`、`batch`、`worker`、`storage`，`ui/queue.js`、`ui/applications.js` | 任务互斥、状态恢复、人工核实与防重复提交 |
+| 投递渠道与归档 | `src/application/` 下的 `channels`、`email_delivery`、`site_delivery`、`archive` | 核验主体、附件摘要和回执，区分提交前中断与回执丢失 |
 
-`workbench.py` 组装七个 Flask 蓝图并启动本地服务。`workbench_app/http.py` 统一检查请求来源。业务模块不反向导入工作台入口。`workbench_tasks.py` 连接本地配置与各服务。`jobs.py` 和 `sources.py` 保留原有命令与公开导入。
+`workbench.py` 组装七个 Flask 蓝图并启动本地服务。`src/api/http.py` 统一检查请求来源。业务模块不反向导入工作台入口。`src/application/workbench_tasks.py` 连接本地配置与各服务。`jobs.py` 和 `sources.py` 保留原有命令与公开导入。
 
 `ui/app.js` 负责页面初始化、导航和刷新。`ui/api.js` 统一发送请求，`ui/queue.js` 维护队列快照。新增页面功能时从对应模块导入所需函数。新增样式表需在 `ui/index.html` 中引用。
 
@@ -44,8 +44,8 @@ git diff --cached --check
 安装 Edge 后可用以下两条命令做离线浏览器验收。第一条检查桌面和移动端、模拟投递和恢复，第二条检查多段经历、联动下拉框与智能填表。
 
 ```powershell
-.\.venv\Scripts\python.exe -X utf8 web_acceptance.py ui
-.\.venv\Scripts\python.exe -X utf8 test_form_assist.py --browser
+.\.venv\Scripts\python.exe -X utf8 -m tests.web_acceptance ui
+.\.venv\Scripts\python.exe -X utf8 -m tests.test_form_assist --browser
 ```
 
 使用虚构的候选人、临时数据库和模拟投递渠道。请勿上传真实简历、招聘账号、浏览器配置、职位投递回执、含个人信息的截图和日志。根目录采用白名单规则，新增目录前先检查 `.gitignore`。不要用 `git add -f` 绕过个人文件排除规则。

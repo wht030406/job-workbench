@@ -4,12 +4,12 @@ import json
 import sys
 from contextlib import closing
 
-from job_catalog.details import detail
-from job_catalog.digest import HEADERS, line, report, safe_cell
-from job_catalog.query import degree_clause, degree_label, display, read_filters, search
-from job_catalog.runtime import DATA, DAY, FILTERS, NOW, OUT, ROOT, run_tool
-from job_catalog.storage import COLUMNS, apply_visibility, connect, role_key, save
-from job_catalog.sync import refresh, sync_radar, update_radar
+from src.catalog.details import detail
+from src.catalog.digest import HEADERS, line, report, safe_cell
+from src.catalog.query import degree_clause, degree_label, display, read_filters, search
+from src.catalog.runtime import DATA, DAY, FILTERS, NOW, OUT, ROOT, run_tool
+from src.catalog.storage import COLUMNS, apply_visibility, connect, role_key, save
+from src.catalog.sync import refresh, sync_radar, update_radar
 from sources import Job, discover_jobs, local, opencli, queries, radar_jobs, stated_pay
 
 __all__ = [

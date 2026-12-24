@@ -2,14 +2,14 @@
 from jobradar import local
 from jobradar.core import queries
 
-from job_catalog.campus import CAMPUS_BOARDS, campus_jobs, campus_url
-from job_catalog.discovery import discover_jobs, opencli_batch
-from job_catalog.geography import campus_city, city_aliases, domestic_names, jobspy_city, locations
-from job_catalog.jobspy import jobspy_search, linkedin_batch
-from job_catalog.model import GROUPS, Job, category, job_kind
-from job_catalog.opencli import boss_batch, frontpage_job, opencli, opencli_data
-from job_catalog.radar import PAY_LINE, radar_jobs, stated_pay
-from job_catalog.runtime import BIN, DAY, NOW, ROOT, run_tool
+from src.catalog.campus import CAMPUS_BOARDS, campus_jobs, campus_url
+from src.catalog.discovery import discover_jobs, opencli_batch
+from src.catalog.geography import campus_city, city_aliases, domestic_names, jobspy_city, locations
+from src.catalog.jobspy import jobspy_search, linkedin_batch
+from src.catalog.model import GROUPS, Job, category, job_kind
+from src.catalog.opencli import boss_batch, frontpage_job, opencli, opencli_data
+from src.catalog.radar import PAY_LINE, radar_jobs, stated_pay
+from src.catalog.runtime import BIN, DAY, NOW, ROOT, run_tool
 
 __all__ = [
     "BIN", "CAMPUS_BOARDS", "DAY", "GROUPS", "Job", "NOW", "PAY_LINE", "ROOT",

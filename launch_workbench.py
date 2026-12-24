@@ -7,7 +7,7 @@ import webbrowser
 from tkinter import messagebox
 
 ROOT = Path(__file__).resolve().parent
-from workbench_address import URL
+from config.workbench_address import URL
 local = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 

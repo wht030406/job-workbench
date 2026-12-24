@@ -4,17 +4,17 @@ import os
 import secrets
 import sys
 
-from job_catalog.runtime import DATA, ROOT
-from job_catalog.storage import connect as connect_jobs
-from form_session import Assistant
-import workbench_tasks as tasks
-from workbench_address import PORT
-from workbench_app import assist, batch, profile, queue, revisions, storage, templates, worker
-from workbench_app import catalogue as job_views
-from workbench_app.http import create_app
-from workbench_app.storage import BUSY, CODES
-from workbench_app.revisions import editable_fields
-from workbench_app.templates import default_template
+from src.catalog.runtime import DATA, ROOT
+from src.catalog.storage import connect as connect_jobs
+from src.assistant.form_session import Assistant
+from src.application import workbench_tasks as tasks
+from config.workbench_address import PORT
+from src.api import assist, batch, profile, queue, revisions, storage, templates, worker
+from src.api import catalogue as job_views
+from src.api.http import create_app
+from src.api.storage import BUSY, CODES
+from src.api.revisions import editable_fields
+from src.api.templates import default_template
 
 
 TOKEN = secrets.token_urlsafe(32)

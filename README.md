@@ -2,6 +2,14 @@
 
 本地运行的岗位检索、简历预览和投递跟踪工具。每位成员使用独立的本机数据库。团队通过 GitHub 共享代码。
 
+## 开发入口
+
+[设计与接口说明](docs/DESIGN.md) · [协作指南](CONTRIBUTING.md)
+
+业务代码在 src 下，按 catalog、resume、application、assistant、api 分组。配置在 config，独立任务在 scripts，离线测试在 tests。请从项目根目录运行模块命令，例如 python -m scripts.resume_flow --help。
+
+workspace 用于本机个人资料入口和预览，不随仓库分发。原有个人材料、投递材料与岗位简报目录保持原路径。
+
 ## Windows 快速启动
 
 请先安装 Git 和 Python 3.11，在 PowerShell 中运行以下命令。
@@ -47,7 +55,7 @@ $env:WORKBENCH_DOC_PYTHON = (Resolve-Path '.\.venv\Scripts\python.exe').Path
 
 默认使用本地规则。勾选 Codex 后，工作台会把未匹配的简短字段标签发给模型分类，AI 建议需手动勾选。验证码、声明、附件及最终提交由本人处理。网站可能自动保存草稿，关窗前请核对填写结果。专用浏览器登录状态保存在本机 `data/辅助填表浏览器`，请勿共享。
 
-安装 Edge 后可运行 `.\.venv\Scripts\python.exe -X utf8 test_form_assist.py --browser`，使用虚构岗位和临时数据库测试识别、预览与回填。
+安装 Edge 后可运行 `.\.venv\Scripts\python.exe -X utf8 -m tests.test_form_assist --browser`，使用虚构岗位和临时数据库测试识别、预览与回填。
 
 ## 参与开发
 
